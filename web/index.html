@@ -65,11 +65,15 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-color:var(--accent
 main{flex:1;min-height:0;position:relative}
 section.view{height:100%;overflow:auto;padding-bottom:24px}
 /* swipe */
-#swipe{display:flex;flex-direction:column;overflow:hidden}
+/* the swipe view must not clip: a dragged card travels over the header, controls and screen edges */
+#swipe{display:flex;flex-direction:column;overflow:visible}
+html,body{overflow:hidden}
 .deck{position:relative;flex:1;min-height:300px;max-height:470px}
 .card{position:absolute;inset:0;background:var(--surface);border-radius:22px;box-shadow:var(--shadow);border:1px solid var(--line);
   padding:22px 22px 18px;display:flex;flex-direction:column;touch-action:none;user-select:none;will-change:transform;overflow:hidden}
-.card.ghost{transform:scale(.95) translateY(12px);opacity:.6;box-shadow:none}
+.card.ghost{transform:scale(.95) translateY(12px);opacity:.6;box-shadow:none;z-index:1}
+.card:not(.ghost){z-index:2}
+.card.dragging{z-index:50;box-shadow:0 18px 50px rgba(0,0,0,.25)}
 .card .why{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .pill{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px}
 .pill.wild{background:var(--love-soft);color:var(--love)}
@@ -505,6 +509,7 @@ function glow(l, r, t, live) {
 function fly(dir, dragged) {
   const card = $('#card'); if (!card || card.dataset.flying) return;
   card.dataset.flying = '1';
+  card.classList.add('dragging');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dx = dir === 'no' ? -1 : dir === 'yes' ? 1 : 0, dy = dir === 'love' ? -1 : 0;
   card.querySelectorAll('.stamp').forEach(s => s.style.opacity = 0);
@@ -522,18 +527,21 @@ function fly(dir, dragged) {
 function bindDrag(card) {
   let sx = 0, sy = 0, dx = 0, dy = 0, on = false;
   const yes = card.querySelector('.yes'), no = card.querySelector('.nope'), lv = card.querySelector('.love');
-  card.addEventListener('pointerdown', e => { on = true; sx = e.clientX; sy = e.clientY; dx = dy = 0; card.setPointerCapture(e.pointerId); card.style.transition = 'none'; });
+  card.addEventListener('pointerdown', e => { on = true; card.classList.add('dragging'); sx = e.clientX; sy = e.clientY; dx = dy = 0; card.setPointerCapture(e.pointerId); card.style.transition = 'none'; });
   card.addEventListener('pointermove', e => {
     if (!on) return; dx = e.clientX - sx; dy = e.clientY - sy;
     card.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx / 18}deg)`;
     const fy = Math.max(0, Math.min(1, dx / 110)), fn = Math.max(0, Math.min(1, -dx / 110)), fl = Math.max(0, Math.min(1, (-dy - Math.abs(dx)) / 120));
-    yes.style.opacity = fy; no.style.opacity = fn; lv.style.opacity = fl;
-    glow(fn * .6, fy * .6, fl * .6, true);
+    // only the strongest direction shows, so a diagonal drag never stacks two stamps
+    const top = Math.max(fy, fn, fl);
+    const y = fy === top ? fy : 0, n = fn === top && !y ? fn : 0, l = fl === top && !y && !n ? fl : 0;
+    yes.style.opacity = y; no.style.opacity = n; lv.style.opacity = l;
+    glow(n * .6, y * .6, l * .6, true);
   });
   const end = () => {
     if (!on) return; on = false;
     if (dx > 110) fly('yes', true); else if (dx < -110) fly('no', true); else if (dy < -120 && Math.abs(dx) < 90) fly('love', true);
-    else { card.style.transition = 'transform .2s'; card.style.transform = ''; yes.style.opacity = no.style.opacity = lv.style.opacity = 0; glow(0, 0, 0); }
+    else { card.classList.remove('dragging'); card.style.transition = 'transform .2s'; card.style.transform = ''; yes.style.opacity = no.style.opacity = lv.style.opacity = 0; glow(0, 0, 0); }
   };
   card.addEventListener('pointerup', end); card.addEventListener('pointercancel', end);
 }
