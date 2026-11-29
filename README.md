@@ -1,6 +1,6 @@
 # Namesake
 
-Swipe through baby names. Namesake learns what you like from the tags on every name (sound, spelling, popularity, era, origin, style) and keeps a ranked shortlist.
+Swipe through baby names. Namesake learns what you like from the tags on every name (sound, how it looks written down, spelling, popularity, era, origin, style) and keeps a ranked shortlist.
 
 This is the first version: a single-page web app with no backend. Ratings are saved in the browser's `localStorage`, and there is no partner linking yet (see [docs/roadmap.md](docs/roadmap.md)).
 
@@ -8,6 +8,7 @@ This is the first version: a single-page web app with no backend. Ratings are sa
 
 - **Swipe:** left for no, right for like, up for love. The arrow keys work too, and `Z` undoes. A big LIKE / NOPE / LOVE stamp shows on the card, and the screen edge glows green, red or gold.
 - **Girls, Boys or Both:** the app turns pink for girls and blue for boys.
+- **No waiting:** the next name is already loaded behind the card, so fast swipes never stall.
 - **Reasons on a "no" (optional):** *Too common*, *Too unusual*, *Don't like the sound*, *Not my style*, *Spelling*, *Know someone*. Each reason limits what the app learns from that swipe. *Know someone* teaches it nothing.
 - **Learns your taste:** each card says why it was picked ("ends in -a · 2 syllables · vintage comeback"). About one card in eight is a **wildcard** from territory you haven't rated much.
 - **Avoids near-duplicates:** spelling variants are grouped into families (Kaitlyn / Caitlin / Katelyn). It also avoids rhymes, same-letter streaks and nickname pairs appearing back to back.
@@ -48,7 +49,7 @@ The test drives the app in a headless browser as a simulated user who only likes
 ```
 web/            the app (static files, deployable anywhere)
   index.html      UI + recommendation engine, no build step
-  names.json      2,458 names with tags (generated)
+  names.json      2,458 names with ~20 tags each (generated)
   meta.json       data year range (generated)
 pipeline/       builds names.json from raw data
   fetch_data.py   downloads SSA names + CMU Pronouncing Dictionary
