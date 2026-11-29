@@ -1,0 +1,6 @@
+node_modules/
+pipeline/raw/
+__pycache__/
+*.pyc
+.DS_Store
+test-results/
