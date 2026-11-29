@@ -363,7 +363,10 @@ function pickNext() {
     cands = scored.map(o => ({...o, v: o.s + explore * o.u + 0.12 * gumbel()}));
   }
   cands.sort((a, b) => b.v - a.v);
-  const top = cands.slice(0, 50);
+  // hard rule: never a third name in a row with the same first letter (if anything else is left)
+  const prev2 = recent.slice(-2);
+  const noRun = cands.filter(o => !(prev2.length === 2 && prev2.every(r => r.n[0] === o.x.n[0])));
+  const top = (noRun.length ? noRun : cands).slice(0, 50);
   // spread similar names apart: penalise closeness to the last dozen cards
   const last5 = recent.slice(-5);
   for (const o of top) {

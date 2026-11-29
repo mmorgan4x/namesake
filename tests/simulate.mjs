@@ -52,7 +52,8 @@ const famCount = {}; families.forEach(f => famCount[f] = (famCount[f] || 0) + 1)
 check(Object.values(famCount).every(c => c <= 2), 'at most two names from one spelling family');
 let run = 1, maxRun = 1;
 for (let i = 1; i < shown.length; i++) { run = shown[i][0] === shown[i - 1][0] ? run + 1 : 1; maxRun = Math.max(maxRun, run); }
-check(maxRun <= 3, `no long runs of one first letter (longest: ${maxRun})`);
+check(maxRun <= 2, `no long runs of one first letter (longest: ${maxRun})`);
+if (maxRun > 3) console.log("      sequence:", shown.join(" "));
 
 await page.click('#t-taste');
 console.log('      taste summary:', (await page.$eval('.summary', e => e.textContent)).trim());

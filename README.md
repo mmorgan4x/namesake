@@ -38,7 +38,7 @@ npm install && npx playwright install chromium   # first time only
 npm test
 ```
 
-The test drives the app in a headless browser as a simulated user who only likes short names ending in -a. It checks that the app learns that taste (at least 20 of the last 30 cards are likes), never repeats a name, shows at most two names from one spelling family, avoids long same-letter runs, and builds a Top 5.
+The test drives the app in a headless browser as a simulated user who only likes short names ending in -a. It checks that the app learns that taste (at least 20 of the last 30 cards are likes), never repeats a name, shows at most two names from one spelling family, never shows three names in a row with the same first letter, and builds a Top 5.
 
 ## Project layout
 

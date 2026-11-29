@@ -79,7 +79,9 @@ Each card is drawn in one of three modes:
 
 ### "Too similar": spacing out the top candidates
 
-The top 50 candidates are re-ranked against the last 12 cards shown:
+First a hard rule: a name can't be the third in a row with the same first letter, unless nothing else is left. (A soft penalty alone let a 5-letter streak through in CI.)
+
+Then the top 50 candidates are re-ranked against the last 12 cards shown:
 
 ```
 value = v − 1.1·max similarity to recent − 0.3·(same first letter in last 5) − 0.12·max(0, same rhyme in last 5 − 2)
