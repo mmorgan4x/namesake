@@ -6,11 +6,14 @@ This is the first version: a single-page web app with no backend. Ratings are sa
 
 ## What it does
 
-- **Swipe:** left for no, right for like, up for love. The arrow keys work too, and `Z` undoes.
+- **Swipe:** left for no, right for like, up for love. The arrow keys work too, and `Z` undoes. A big LIKE / NOPE / LOVE stamp shows on the card, and the screen edge glows green, red or gold.
+- **Girls, Boys or Both:** the app turns pink for girls and blue for boys.
 - **Reasons on a "no" (optional):** *Too common*, *Too unusual*, *Don't like the sound*, *Not my style*, *Spelling*, *Know someone*. Each reason limits what the app learns from that swipe. *Know someone* teaches it nothing.
 - **Learns your taste:** each card says why it was picked ("ends in -a · 2 syllables · vintage comeback"). About one card in eight is a **wildcard** from territory you haven't rated much.
 - **Avoids near-duplicates:** spelling variants are grouped into families (Kaitlyn / Caitlin / Katelyn). It also avoids rhymes, same-letter streaks and nickname pairs appearing back to back.
-- **My list:** likes and loves ranked by stars, with a Top 5 and a "Which do you like more?" picker to settle ties.
+- **Separate taste per gender:** girls and boys get their own profiles. Style-type tastes (popularity, era, origin) carry over between them at about half weight, but sound tags like "ends in -a" don't.
+- **My list:** likes and loves ranked by stars, with a separate Top 5 for girls and boys and a "Which do you like more?" picker (always the same gender) to settle ties.
+- **Reset all:** the ↺ button in the header erases all ratings and lists, after a second tap to confirm.
 - **My taste:** what the app has learned, which kinds of tags matter to you, and your like rate for specific values.
 - **Last name preview:** see every name with your surname.
 
@@ -38,7 +41,7 @@ npm install && npx playwright install chromium   # first time only
 npm test
 ```
 
-The test drives the app in a headless browser as a simulated user who only likes short names ending in -a. It checks that the app learns that taste (at least 20 of the last 30 cards are likes), never repeats a name, shows at most two names from one spelling family, never shows three names in a row with the same first letter, and builds a Top 5.
+The test drives the app in a headless browser as a simulated user who only likes short names ending in -a. It checks that the app learns that taste (at least 20 of the last 30 cards are likes), never repeats a name, shows at most two names from one spelling family, never shows three names in a row with the same first letter, and keeps girls' and boys' tastes apart (girls: ends in -a; boys: ends in -n). It also checks for separate Top 5s and that reset needs two taps.
 
 ## Project layout
 

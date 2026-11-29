@@ -26,6 +26,24 @@ c(tag)  = logit(p(tag)) − logit(p0)              how much this tag moves you v
 
 The smoothing pulls tags with little evidence toward your average, so one liked "Zelda" doesn't make every Z name a match. First letters get extra smoothing: there are about 20 of them, so any one letter's like rate is noisy, and early versions latched onto streaks like "you like K names" by chance.
 
+### Separate profiles for girls and boys
+
+Each rating records the gender you were choosing for (the Girls/Boys filter, or the name's majority gender when the filter is Both). The app builds two profiles. A rating counts with full weight toward its own gender and with partial weight toward the other:
+
+| Groups | Weight toward the other gender |
+|---|---|
+| pop, trend, era, origin, spell | 0.6 |
+| style, nick | 0.5 |
+| gender (unisex-ness) | 0.4 |
+| syl, stress | 0.25 |
+| texture, len | 0.2 |
+| start | 0.1 |
+| end | 0.05 |
+
+The baseline like rate `p0` also takes the other gender's ratings at half weight. The reasoning: someone who loves vintage names usually loves them for both genders, but "ends in -a" is a girls' signal and says almost nothing about boys. In the test, a user who likes girls' names ending in -a and boys' names ending in -n gets both learned, with none of the late boy suggestions ending in -a.
+
+When the filter is **Both**, each name is scored with the profile for its majority gender.
+
 ## 3. What matters to you: group importance
 
 Not every kind of tag matters to every person. Someone who likes 2-syllable names from all over the world cares about syllables, not origin. For each group:

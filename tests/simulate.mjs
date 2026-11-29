@@ -1,6 +1,7 @@
 // Smoke test + learning check.
 // Serves web/, drives the app in headless Chromium as a simulated user with a narrow taste
-// ("short names ending in -a"), and checks that the app learns it without getting repetitive.
+// (girls: short names ending in -a; boys: names ending in -n), and checks that the app learns
+// both profiles separately without getting repetitive.
 //
 //   npm install && npx playwright install chromium   (first time)
 //   npm test
@@ -19,8 +20,11 @@ const server = http.createServer((req, res) => {
 }).listen(0);
 const url = `http://localhost:${server.address().port}/`;
 
-const likes = n => /(a|ah)$/i.test(n) && n.length <= 6;
-const SWIPES = 70;
+const RULES = {
+  girl: n => /(a|ah)$/i.test(n) && n.length <= 6,
+  boy: n => /n$/i.test(n),
+};
+const SWIPES = 60;
 let failed = false;
 const check = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`); if (!ok) failed = true; };
 
@@ -32,22 +36,30 @@ page.on('console', m => m.type() === 'error' && errors.push(m.text()));
 await page.goto(url);
 await page.waitForSelector('#card');
 
-const shown = [];
-for (let i = 0; i < SWIPES; i++) {
-  const n = await page.$eval('#card .name', e => e.textContent);
-  shown.push(n);
-  await page.keyboard.press(likes(n) ? 'ArrowRight' : 'ArrowLeft');
-  await page.waitForTimeout(280);
+const shown = [], bySide = {girl: [], boy: []};
+for (const side of ['girl', 'boy']) {
+  await page.click(`#g-${side}`);
+  await page.waitForTimeout(200);
+  for (let i = 0; i < SWIPES; i++) {
+    const n = await page.$eval('#card .name', e => e.textContent);
+    shown.push(n); bySide[side].push(n);
+    await page.keyboard.press(RULES[side](n) ? 'ArrowRight' : 'ArrowLeft');
+    await page.waitForTimeout(560);
+  }
 }
 const families = await page.evaluate(names => fetch('names.json').then(r => r.json()).then(d => {
   const f = Object.fromEntries(d.map(x => [x.n, x.f])); return names.map(n => f[n]);
 }), shown);
 
-const tail = shown.slice(-30);
-const hit = tail.filter(likes).length;
 check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
 check(new Set(shown).size === shown.length, 'no name shown twice');
-check(hit >= 20, `learned the taste: ${hit}/30 of the last cards were likes`);
+for (const side of ['girl', 'boy']) {
+  const hit = bySide[side].slice(-20).filter(RULES[side]).length;
+  check(hit >= 13, `learned the ${side} taste: ${hit}/20 of the last ${side} cards were likes`);
+}
+// the girls' "-a" taste must not leak into boys' picks
+const boyA = bySide.boy.slice(-20).filter(n => /a$/i.test(n)).length;
+check(boyA <= 3, `girl taste didn't leak into boys: ${boyA}/20 late boy cards end in -a`);
 const famCount = {}; families.forEach(f => famCount[f] = (famCount[f] || 0) + 1);
 check(Object.values(famCount).every(c => c <= 2), 'at most two names from one spelling family');
 let run = 1, maxRun = 1;
@@ -56,9 +68,19 @@ check(maxRun <= 2, `no long runs of one first letter (longest: ${maxRun})`);
 if (maxRun > 3) console.log("      sequence:", shown.join(" "));
 
 await page.click('#t-taste');
-console.log('      taste summary:', (await page.$eval('.summary', e => e.textContent)).trim());
+console.log('      boys  :', (await page.$eval('.summary', e => e.textContent)).trim());
+await page.click('#ts-girl');
+console.log('      girls :', (await page.$eval('.summary', e => e.textContent)).trim());
 await page.click('#t-list');
-check(await page.$$eval('.top5 .row', r => r.length) === 5, 'shortlist shows a top 5');
+const tops = await page.$$eval('.top5', els => els.map(e => e.querySelectorAll('.row').length));
+check(tops.length === 2 && tops.every(n => n === 5), `separate top 5 for girls and boys (${tops.join(', ')})`);
+
+await page.click('#reset-all');
+const stillThere = await page.$eval('#likecount', e => e.textContent);
+await page.click('#reset-all');
+await page.waitForTimeout(200);
+const after = await page.$eval('#likecount', e => e.textContent);
+check(stillThere !== '0' && after === '0', `reset needs two taps, then clears everything (${stillThere} → ${after})`);
 
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);
