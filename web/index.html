@@ -71,8 +71,9 @@ html,body{overflow:hidden}
 .deck{position:relative;flex:1;min-height:300px;max-height:470px}
 .card{position:absolute;inset:0;background:var(--surface);border-radius:22px;box-shadow:var(--shadow);border:1px solid var(--line);
   padding:22px 22px 18px;display:flex;flex-direction:column;touch-action:none;user-select:none;will-change:transform;overflow:hidden}
-.card.ghost{transform:scale(.95) translateY(12px);opacity:.6;box-shadow:none;z-index:1}
-.card:not(.ghost){z-index:2}
+.card.next{transform:scale(.95) translateY(14px);box-shadow:none;z-index:1;pointer-events:none;transition:transform .22s ease-out}
+.card.next .why,.card.next .stamp{visibility:hidden}
+.card:not(.next){z-index:2}
 .card.dragging{z-index:50;box-shadow:0 18px 50px rgba(0,0,0,.25)}
 .card .why{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .pill{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px}
@@ -226,7 +227,10 @@ const GROUPS = {
   start:{label:'First letter', kind:'sound'}, texture:{label:'Soft or crisp', kind:'sound'}, stress:{label:'Rhythm', kind:'sound'},
   pop:{label:'Popularity', kind:'pop'}, trend:{label:'Trend', kind:'style'}, era:{label:'Era', kind:'style'},
   origin:{label:'Origin', kind:'style'}, style:{label:'Style', kind:'style'}, spell:{label:'Spelling', kind:'spell'},
-  nick:{label:'Nicknames', kind:'style'}, gender:{label:'Gender feel', kind:'style'}
+  nick:{label:'Nicknames', kind:'style'}, gender:{label:'Gender feel', kind:'style'},
+  shape:{label:'Letter shapes', kind:'look'}, height:{label:'Tall and hanging letters', kind:'look'},
+  cap:{label:'Capital letter', kind:'look'}, vowels:{label:'Vowels vs. consonants', kind:'look'},
+  repeat:{label:'Repeated letters', kind:'look'}
 };
 const VAL = {
   'syl:1':'1 syllable','syl:2':'2 syllables','syl:3':'3 syllables','syl:4':'4+ syllables',
@@ -242,6 +246,11 @@ const VAL = {
   'trend:revival':'vintage comeback','trend:rising':'rising fast','trend:up':'rising','trend:steady':'steady classic','trend:down':'falling','trend:fading':'fading out',
   'spell:classic':'classic spelling','spell:unusual':'creative spelling','spell:alt':'alternate spelling',
   'nick:has-nick':'has nicknames','nick:is-nick':'nickname-style','nick:none':'no obvious nickname',
+  'shape:curvy':'curvy letters (Aurora)','shape:pointed':'pointed letters (Ava, Zoey)','shape:straight':'straight, upright letters (Lillian)','shape:mixed':'mix of letter shapes',
+  'height:flat':'all low letters (Nora, Owen)','height:tall':'tall letters (Hazel, Lila)','height:hanging':'letters below the line (Grey, Ryan)','height:both':'tall and hanging letters (Wyatt)',
+  'cap:curved':'curved capital (C, O, S…)','cap:pointed':'pointed capital (A, K, V…)','cap:straight':'straight capital (E, H, L…)',
+  'vowels:airy':'lots of vowels (Aria)','vowels:balanced':'vowels and consonants balanced','vowels:dense':'consonant-heavy (Brynn)',
+  'repeat:yes':'repeated letters (Emma, Anna)','repeat:no':'no repeated letters',
   'gender:girl':'clearly girl','gender:boy':'clearly boy','gender:unisex':'unisex',
 };
 const STYLE_LABEL = {biblical:'biblical',nature:'nature',virtue:'virtue',mythology:'mythology & legend',royal:'royal',word:'word name',place:'place name',literary:'literary',celestial:'celestial',gemstone:'gemstone',western:'western',surname:'surname-style'};
@@ -261,6 +270,7 @@ const REASONS = [
   {id:'sound', label:'Don’t like the sound', groups:['syl','len','end','start','texture','stress']},
   {id:'style', label:'Not my style', groups:['era','trend','origin','style','nick','gender']},
   {id:'spelling', label:'Spelling', groups:['spell']},
+  {id:'look', label:'Don’t like how it looks', groups:['shape','height','cap','vowels','repeat','len','spell']},
   {id:'know', label:'Know someone', groups:[]},
 ];
 const REASON = Object.fromEntries(REASONS.map(r => [r.id, r]));
@@ -280,7 +290,8 @@ function tokensOf(x) {
 // and partly toward the other one: taste in popularity, era or origin usually carries over,
 // while sound tags like "ends in -a" mean something different for boys and girls.
 const SHARE = {pop:.6, trend:.6, era:.6, origin:.6, spell:.6, style:.5, nick:.5, gender:.4,
-               syl:.25, stress:.25, texture:.2, len:.2, start:.1, end:.05};
+               syl:.25, stress:.25, texture:.2, len:.2, start:.1, end:.05,
+               shape:.4, height:.4, cap:.3, vowels:.3, repeat:.4};
 let MODELS = {girl: null, boy: null};
 let M = null; // the profile currently on screen (taste view)
 function weightOf(v) { return v === 'love' ? 2 : 1; }
@@ -385,12 +396,16 @@ function sim(a, b) {
   return s;
 }
 const gumbel = () => -Math.log(-Math.log(Math.random() + 1e-12) + 1e-12);
-function pickNext() {
+function eligible(x, rated, fs) {
+  return genderOk(x) && !rated.has(x.n) && !(fs[x.f] && (fs[x.f].closed || fs[x.f].seen >= 2));
+}
+// skip: picks already on screen (the card on top), so the card behind is never the same name or family
+function pickNext(skip = []) {
   computeModels();
   const rated = new Set(S.ratings.map(r => r.n));
   const fs = familyState();
-  const pool = NAMES.filter(x => genderOk(x) && !rated.has(x.n) && x.n !== (current && current.x.n) &&
-    !(fs[x.f] && (fs[x.f].closed || fs[x.f].seen >= 2)));
+  const onScreen = new Set(skip.filter(Boolean).map(p => p.x.f));
+  const pool = NAMES.filter(x => eligible(x, rated, fs) && !onScreen.has(x.f));
   if (!pool.length) return null;
   const recent = S.recent.map(n => BY[n]).filter(Boolean).slice(-12);
   // ratings that count for what's on screen: one gender's own, or all of them when showing both
@@ -476,15 +491,57 @@ function cardHTML(pick) {
     <div class="spark">${sparkSVG(x)}<div class="ax"><span>${DECADES[0]}</span><span>US popularity by decade</span><span>${DECADES.at(-1)}s</span></div></div>
     <div class="stamp yes">LIKE</div><div class="stamp nope">NOPE</div><div class="stamp love">LOVE</div>`;
 }
-let nextPick = null;
-function showCard() {
+/* The deck always holds the card on top plus the next one, already built, waiting behind it.
+   A swipe saves the rating, promotes the waiting card at once (it takes input immediately),
+   lets the old card finish flying off on its own, and builds the following card in the background. */
+let upcoming = null;
+const EMPTY = `<div class="empty" style="margin-top:40px">You’ve seen every name in this filter. Try another filter above, or check your list.</div>`;
+function cardEl(pick, top) {
+  const el = document.createElement('div');
+  el.className = top ? 'card' : 'card next';
+  el.innerHTML = cardHTML(pick);
+  if (top) makeTop(el, pick); else el.setAttribute('aria-hidden', 'true');
+  return el;
+}
+function makeTop(el, pick) {
+  el.classList.remove('next'); el.removeAttribute('aria-hidden');
+  el.id = 'card'; el.tabIndex = 0; el.setAttribute('aria-label', pick.x.n);
+  bindDrag(el);
+}
+function setCurrent(pick) {
+  current = pick;
+  if (pick) { S.recent.push(pick.x.n); S.recent = S.recent.slice(-20); save(); }
+}
+function queueUpcoming() {
+  upcoming = current ? pickNext([current]) : null;
   const deck = $('#deck');
-  current = nextPick || pickNext();
-  nextPick = null;
-  if (!current) { deck.innerHTML = `<div class="empty" style="margin-top:40px">You’ve seen every name in this filter. Try another filter above, or check your list.</div>`; return; }
-  S.recent.push(current.x.n); S.recent = S.recent.slice(-20); save();
-  deck.innerHTML = `<div class="card ghost"></div><div class="card" id="card" tabindex="0" aria-label="${current.x.n}">${cardHTML(current)}</div>`;
-  bindDrag($('#card'));
+  deck.querySelectorAll('.card.next').forEach(e => e.remove());
+  if (upcoming) deck.prepend(cardEl(upcoming, false));
+}
+// full redraw: first load, gender switch, undo, reset
+function showCard(forced) {
+  const deck = $('#deck');
+  setCurrent(forced || pickNext());
+  deck.innerHTML = '';
+  if (!current) { deck.innerHTML = EMPTY; upcoming = null; $('#undo').disabled = !S.ratings.length; return; }
+  deck.append(cardEl(current, true));
+  queueUpcoming();
+  $('#undo').disabled = !S.ratings.length;
+}
+// after a swipe: promote the waiting card instead of rebuilding
+function advance() {
+  const deck = $('#deck');
+  const waiting = deck.querySelector('.card.next');
+  const rated = new Set(S.ratings.map(r => r.n)), fs = familyState();
+  if (upcoming && waiting && eligible(upcoming.x, rated, fs)) {
+    setCurrent(upcoming); makeTop(waiting, current);
+  } else {
+    if (waiting) waiting.remove();
+    setCurrent(pickNext());
+    if (current) deck.append(cardEl(current, true));
+  }
+  if (!current) { upcoming = null; if (!deck.querySelector('.card')) deck.innerHTML = EMPTY; }
+  else queueUpcoming();
   $('#undo').disabled = !S.ratings.length;
 }
 
@@ -499,7 +556,7 @@ function rate(v) {
   lastNo = v === 'no' ? S.ratings.length - 1 : null;
   renderReasons();
   updateCount();
-  showCard();
+  advance();
 }
 function glow(l, r, t, live) {
   for (const [id, v] of [['#edge-l', l], ['#edge-r', r], ['#edge-t', t]]) {
@@ -510,18 +567,21 @@ function fly(dir, dragged) {
   const card = $('#card'); if (!card || card.dataset.flying) return;
   card.dataset.flying = '1';
   card.classList.add('dragging');
+  // hand the deck over right away: this card leaves, the preloaded one is live for the next swipe
+  card.removeAttribute('id'); card.style.pointerEvents = 'none'; card.setAttribute('aria-hidden', 'true');
+  rate(dir === 'yes' ? 'like' : dir);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dx = dir === 'no' ? -1 : dir === 'yes' ? 1 : 0, dy = dir === 'love' ? -1 : 0;
   card.querySelectorAll('.stamp').forEach(s => s.style.opacity = 0);
   const st = card.querySelector(dir === 'no' ? '.nope' : dir === 'yes' ? '.yes' : '.love'); if (st) st.style.opacity = 1;
   glow(dir === 'no' ? .6 : 0, dir === 'yes' ? .6 : 0, dir === 'love' ? .6 : 0);
   // buttons and keys: hold the stamp on screen for a beat so you see the decision, then throw the card
-  const hold = reduced ? 0 : dragged ? 0 : 260;
+  const hold = reduced ? 0 : dragged ? 0 : 200;
   setTimeout(() => {
     card.style.transition = 'transform .28s ease-in, opacity .28s';
     card.style.transform = `translate(${dx * 520}px, ${dy * 640}px) rotate(${dx * 18}deg)`;
     card.style.opacity = '0';
-    setTimeout(() => { glow(0, 0, 0); rate(dir === 'yes' ? 'like' : dir); }, reduced ? 0 : 230);
+    setTimeout(() => { if (!document.querySelector('#card.dragging')) glow(0, 0, 0); card.remove(); }, reduced ? 0 : 300);
   }, hold);
 }
 function bindDrag(card) {
@@ -561,9 +621,9 @@ function undo() {
   if (r.v !== 'no') { delete S.stars[r.n]; delete S.elo[r.n]; }
   save(); lastNo = null; renderReasons(); updateCount();
   computeModels();
-  nextPick = {x: BY[r.n], mode: r.mode || 'match'};
   S.recent = S.recent.filter(n => n !== (current && current.x.n));
-  showCard(); toast(`Brought back ${r.n}`);
+  document.querySelectorAll('#deck .card[aria-hidden]:not(.next)').forEach(e => e.remove());
+  showCard({x: BY[r.n], mode: r.mode || 'match'}); toast(`Brought back ${r.n}`);
 }
 
 /* ---------- list view ---------- */
@@ -685,7 +745,7 @@ function renderTaste() {
         <div class="vals">${show.length ? show.map(v => `<span class="val ${v.c > 0 ? 'pos' : 'neg'}">${v.c > 0 ? '+' : '−'} ${vlabel(v.k)} · ${Math.round(v.p * 100)}%</span>`).join('') : '<span class="sub" style="margin:0;font-size:12.5px">No clear preference yet</span>'}</div></div>`;
     }).join('') : '<div class="empty">Start swiping to see this fill in.</div>'}</div>
     <p class="note">Girls and boys get separate profiles. Your ratings for one count partly toward the other: popularity, era, origin and style carry over at about half weight, while sound tags like endings and first letters barely carry over, since “ends in -a” means something different for boys.</p>
-    <p class="note">How it works: every name carries about 15 tags covering sound, spelling, popularity, era, origin and style. The app tracks how often you like each tag compared with your overall like rate, and gives more weight to the kinds of tags where you’re consistent. About one card in eight is a wildcard from territory you haven’t rated much, in case the profile is missing something. Reasons on a “no” limit what it learns: “Too common” only teaches popularity, and “Know someone” teaches nothing.</p>
+    <p class="note">How it works: every name carries about 20 tags covering sound, how it looks written down, spelling, popularity, era, origin and style. The app tracks how often you like each tag compared with your overall like rate, and gives more weight to the kinds of tags where you’re consistent. About one card in eight is a wildcard from territory you haven’t rated much, in case the profile is missing something. Reasons on a “no” limit what it learns: “Too common” only teaches popularity, “Don’t like how it looks” only teaches letter shapes and spelling, and “Know someone” teaches nothing.</p>
     <div class="settings">
       <label for="surname">Last name (shown with each name)<input id="surname" autocomplete="off" placeholder="e.g. Rivera" value="${S.surname.replace(/"/g, '&quot;')}"></label>
       <div><button class="danger" id="reset">Clear all my ratings</button></div>
@@ -705,7 +765,7 @@ function renderTaste() {
 /* ---------- chrome ---------- */
 function resetAll() {
   S.ratings = []; S.stars = {}; S.elo = {}; S.recent = []; S.surname = ''; save();
-  lastNo = null; cmpPair = null; nextPick = null; tasteSide = null;
+  lastNo = null; cmpPair = null; upcoming = null; tasteSide = null;
   renderReasons(); updateCount();
   setView('swipe'); showCard(); toast('Everything reset. Fresh start.');
 }
@@ -735,7 +795,7 @@ function setGender(g) {
   document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === g));
 }
 document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => setView(b.dataset.v));
-document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { setGender(b.dataset.g); if (NAMES.length) { nextPick = null; showCard(); } });
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { setGender(b.dataset.g); if (NAMES.length) showCard(); });
 $('#b-no').onclick = () => fly('no'); $('#b-yes').onclick = () => fly('yes'); $('#b-love').onclick = () => fly('love');
 $('#undo').onclick = undo;
 document.addEventListener('keydown', e => {

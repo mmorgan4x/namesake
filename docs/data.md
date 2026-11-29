@@ -25,6 +25,11 @@ Boys' and girls' uses of the same spelling are combined into one entry, with `fp
 | `nick` | has-nick, is-nick, none | `NICKNAMES` in tags.py |
 | `gender` | girl (≥90% girls), boy (≤10%), unisex | SSA births since 1990 |
 | `origin` | Hebrew, Greek, Latin, Germanic, English, Irish, Scottish, Welsh, French, Italian, Spanish, Arabic, Norse, Slavic, Sanskrit, Japanese, Hawaiian, African | `ORIGIN` in tags.py (about 1,000 names) |
+| `shape` | curvy, pointed, straight, mixed | lowercase letters: *pointed* = 2+ diagonal letters (k v w x y z), or 1 in a short name (Ava); *curvy* = no diagonals and half or more bowl letters (a b c d e g o p q s u: Aurora); *straight* = no diagonals and under 35% bowls (Lillian) |
+| `height` | flat, tall, hanging, both | lowercase letters that rise (b d f h k l t) or hang below the line (g j p q y): Nora is *flat*, Hazel *tall*, Ryan *hanging*, Wyatt *both* |
+| `cap` | curved, pointed, straight | capital letter: B C D G J O P Q R S U / A K M N V W X Y Z / the rest |
+| `vowels` | airy, balanced, dense | share of vowels (y counts after the first letter): ≥55% *airy* (Aria), ≤30% *dense* (Brynn) |
+| `repeat` | yes, no | double letters (Emma) or a palindrome (Ava, Anna) |
 | `style` | biblical, nature, virtue, mythology, royal, word, place, literary, celestial, gemstone, western, surname | `STYLE` in tags.py (about 650 names); *surname* is also inferred from endings like -son, -ton, -ley, -er |
 
 ### Spelling families

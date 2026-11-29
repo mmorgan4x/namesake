@@ -67,7 +67,21 @@ for (let i = 1; i < shown.length; i++) { run = shown[i][0] === shown[i - 1][0] ?
 check(maxRun <= 2, `no long runs of one first letter (longest: ${maxRun})`);
 if (maxRun > 3) console.log("      sequence:", shown.join(" "));
 
+// fast swiping: five key presses 60ms apart must all register, with a new name each time
+await page.click('#g-girl'); await page.waitForTimeout(300);
+const before = await page.evaluate(() => JSON.parse(localStorage.getItem('namesake.v1')).ratings.length);
+const seenFast = [];
+for (let i = 0; i < 5; i++) { seenFast.push(await page.$eval('#card .name', e => e.textContent)); await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(60); }
+await page.waitForTimeout(600);
+const afterFast = await page.evaluate(() => JSON.parse(localStorage.getItem('namesake.v1')).ratings.length);
+check(afterFast - before === 5 && new Set(seenFast).size === 5, `fast swipes all count: ${afterFast - before}/5 saved, ${new Set(seenFast).size} different names`);
+check(await page.$$eval('#deck .card.next', e => e.length) === 1, 'next card is preloaded behind the top card');
+
+await page.keyboard.press('z'); await page.waitForTimeout(200);
+check(await page.$eval('#card .name', e => e.textContent) === seenFast.at(-1), `undo brings back the last name (${seenFast.at(-1)})`);
+
 await page.click('#t-taste');
+await page.click('#ts-boy');
 console.log('      boys  :', (await page.$eval('.summary', e => e.textContent)).trim());
 await page.click('#ts-girl');
 console.log('      girls :', (await page.$eval('.summary', e => e.textContent)).trim());

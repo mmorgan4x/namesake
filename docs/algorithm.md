@@ -39,6 +39,8 @@ Each rating records the gender you were choosing for (the Girls/Boys filter, or 
 | texture, len | 0.2 |
 | start | 0.1 |
 | end | 0.05 |
+| shape, height, repeat | 0.4 |
+| cap, vowels | 0.3 |
 
 The baseline like rate `p0` also takes the other gender's ratings at half weight. The reasoning: someone who loves vintage names usually loves them for both genders, but "ends in -a" is a girls' signal and says almost nothing about boys. In the test, a user who likes girls' names ending in -a and boys' names ending in -n gets both learned, with none of the late boy suggestions ending in -a.
 
@@ -75,6 +77,7 @@ The "why" line on a card lists the top three tags by `imp(g)·c(tag)`, counting 
 | Don't like the sound | syl, len, end, start, texture, stress |
 | Not my style | era, trend, origin, style, nick, gender |
 | Spelling | spell (and the spelling family stays open) |
+| Don't like how it looks | shape, height, cap, vowels, repeat, len, spell |
 | Know someone | none |
 
 Reasons can be changed after the fact (the reason bar stays up until the next swipe). Because the profile is recomputed from history, a changed reason takes effect immediately.
@@ -114,7 +117,18 @@ similarity(a, b) = 1    if same spelling family
 
 The split, from the original design notes: **for learning, similar names are useful evidence. For showing, they're repetitive.** The profile happily learns from Ella and Stella together. The picker only keeps them from appearing back to back.
 
-## 7. Ranking the shortlist
+## 7. Preloading
+
+The deck always holds two cards: the one on top and the next one, already built, sitting behind it (you can see its edge peeking out). On a swipe:
+
+1. The rating is saved immediately.
+2. The waiting card is promoted. If the swipe just closed its spelling family, a fresh pick replaces it. It takes input right away.
+3. The old card finishes its fly-off animation on its own and is then removed.
+4. The card after that is picked and built behind the new top card.
+
+So fast swipes never wait for an animation. The trade-off is that the waiting card was picked before your latest swipe, so the profile always lags by one card.
+
+## 8. Ranking the shortlist
 
 The list is sorted by stars (a love starts at 4, a like at 3), then by an Elo rating from the "Which do you like more?" picker (K = 32, starting at 1000). Pairs are drawn from the top 12 and matched to a close rival, so each answer tells the app something. If you pick a name with fewer stars than its rival, there's a 50% chance it gains a star, so stars and head-to-head answers stay roughly in line.
 

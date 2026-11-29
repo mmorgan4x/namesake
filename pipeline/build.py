@@ -106,6 +106,31 @@ def stress(p):
     st = ''.join(ph[-1] for ph in p if VOW.match(ph))
     return st.replace('2', '0')
 
+# --- how the name looks written down
+ASC, DESC = set('bdfhklt'), set('gjpqy')          # lowercase letters that rise / hang below the line
+ROUND = set('abcdegopqsu')                        # bowl-shaped letters
+DIAG = set('kvwxyz')                              # letters built from diagonals
+CAP_CURVED, CAP_POINTED = set('BCDGJOPQRSU'), set('AKMNVWXYZ')
+VOWELS = set('aeiou')
+
+def look_tags(n):
+    rest = n[1:].lower()
+    low = n.lower()
+    # shape looks at the lowercase letters only; the capital has its own tag
+    diag = sum(c in DIAG for c in rest)
+    roundshare = sum(c in ROUND for c in rest) / max(1, len(rest))
+    if diag >= 2 or (diag and len(rest) <= 3): shape = 'pointed'       # Ava, Wyatt, Zoey
+    elif diag == 0 and roundshare >= 0.5: shape = 'curvy'              # Aurora, Penelope
+    elif diag == 0 and roundshare < 0.35: shape = 'straight'           # Lillian, Hilith
+    else: shape = 'mixed'
+    asc, desc = sum(c in ASC for c in rest), sum(c in DESC for c in rest)
+    height = 'flat' if asc + desc == 0 else 'both' if asc and desc else 'tall' if asc else 'hanging'
+    cap = 'curved' if n[0] in CAP_CURVED else 'pointed' if n[0] in CAP_POINTED else 'straight'
+    vs = sum(c in VOWELS or (c == 'y' and i > 0) for i, c in enumerate(low)) / len(low)
+    vowels = 'airy' if vs >= 0.55 else 'dense' if vs <= 0.3 else 'balanced'
+    repeat = 'yes' if re.search(r'(.)\1', low) or (len(low) > 2 and low == low[::-1]) else 'no'   # Emma, Anna, Ava
+    return {'shape': shape, 'height': height, 'cap': cap, 'vowels': vowels, 'repeat': repeat}
+
 def era_of(series):
     pk = max(decades, key=lambda d: series[d])
     if pk < 1930: return 'e1900'
@@ -245,6 +270,7 @@ for members in fams.values():
 for x in out:
     x['t']['spell'] = 'alt' if 'alt-spelling' in x['sp'] else 'unusual' if 'y-for-i' in x['sp'] else 'classic'
     x['t']['nick'] = 'has-nick' if x['nk'] else 'is-nick' if x['of'] else 'none'
+    x['t'].update(look_tags(x['n']))
     del x['sk']; del x['tot']
 
 print(len(out), 'names,', len(fams), 'families', file=sys.stderr)
